@@ -1,0 +1,5 @@
+node_modules/
+db/library.db
+package-lock.json
+*.db-shm
+*.db-wal

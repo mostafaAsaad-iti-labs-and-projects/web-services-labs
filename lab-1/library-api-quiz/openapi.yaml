@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: Library API
+  version: 1.0.0
+  description: Authors, books, and loans. List endpoints use cursor pagination.
+servers:
+  - url: http://localhost:3000
+
+components:
+  parameters:
+    cursor:
+      name: cursor
+      in: query
+      description: Last `id` seen; return rows after it.
+      schema: { type: integer }
+    limit:
+      name: limit
+      in: query
+      description: Page size (default 20, max 100).
+      schema: { type: integer, default: 20, maximum: 100 }
+  schemas:
+    Author:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        bio: { type: string, nullable: true }
+    Book:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        year: { type: integer, nullable: true }
+        author_id: { type: integer }
+    BookWithAuthor:
+      allOf:
+        - $ref: '#/components/schemas/Book'
+        - type: object
+          properties:
+            author: { $ref: '#/components/schemas/Author' }
+    Loan:
+      type: object
+      properties:
+        id: { type: integer }
+        book_id: { type: integer }
+        borrower_name: { type: string }
+        loaned_at: { type: string, example: '2024-01-10' }
+        returned_at: { type: string, nullable: true }
+    LoanWithBook:
+      allOf:
+        - $ref: '#/components/schemas/Loan'
+        - type: object
+          properties:
+            book: { $ref: '#/components/schemas/Book' }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+paths:
+  /authors:
+    get:
+      summary: List authors
+      parameters:
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Paginated authors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Author' }
+                  next_cursor: { type: integer, nullable: true }
+    post:
+      summary: Create author
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                bio: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Author' }
+        '400':
+          description: Missing name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /authors/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: Get author
+      responses:
+        '200':
+          description: Author
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Author' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Update author
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                bio: { type: string }
+      responses:
+        '200':
+          description: Updated author
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Author' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      summary: Delete author (books cascade)
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /authors/{id}/books:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: List books by author
+      responses:
+        '200':
+          description: Books
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Book' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /books:
+    get:
+      summary: List books
+      parameters:
+        - { name: author_id, in: query, schema: { type: integer } }
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Paginated books
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Book' }
+                  next_cursor: { type: integer, nullable: true }
+    post:
+      summary: Create book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, author_id]
+              properties:
+                title: { type: string }
+                year: { type: integer }
+                author_id: { type: integer }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Book' }
+        '400':
+          description: Missing title or author_id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: author_id not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /books/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: Get book with author
+      responses:
+        '200':
+          description: Book
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookWithAuthor' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Update book
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                year: { type: integer }
+                author_id: { type: integer }
+      responses:
+        '200':
+          description: Updated book
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Book' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      summary: Delete book
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /loans:
+    get:
+      summary: List loans
+      parameters:
+        - { name: returned, in: query, schema: { type: boolean } }
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Paginated loans
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Loan' }
+                  next_cursor: { type: integer, nullable: true }
+    post:
+      summary: Check out a book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [book_id, borrower_name]
+              properties:
+                book_id: { type: integer }
+                borrower_name: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '400':
+          description: Missing book_id or borrower_name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Book not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Book already on active loan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /loans/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: Get loan with book
+      responses:
+        '200':
+          description: Loan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoanWithBook' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /loans/{id}/return:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      summary: Return a book
+      responses:
+        '200':
+          description: Updated loan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Already returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
